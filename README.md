@@ -604,6 +604,8 @@ The border turns red for a merge. It stays perfectly still while it waits.
 It counts down to the 10 minutes after which no answer is a no, and after
 you answer says for a moment what that did:
 
+**On your phone too.** With [ekatva](https://github.com/Theyashsawarkar/ekatva) running (optional), a merge request also opens on your phone: the branches, the latest commit and every check with its state, then Deny, Merge (as the agent asked) or Squash merge instead. The first answer wins, phone or popup; answered on the phone, the popup says so and closes. sangam hands it over with `ekatva sangam-ask`; without ekatva nothing changes.
+
 | Key | |
 |---|---|
 | `y` | approve: sangam does it and tells the agent (only `y` says yes) |

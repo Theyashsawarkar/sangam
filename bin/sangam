@@ -105,6 +105,19 @@ ICON=""
 for i in "${self%/*}/../assets/icon.png" "${self%/*}/../share/sangam/icon.png"; do [ -f "$i" ] && { ICON=$i; break; }; done
 
 # ------------------------------------------------------------------ data
+# What GitHub sends is written by anyone who can open a PR: a title, a body,
+# a comment or a branch name can carry terminal escapes (cursor moves that
+# redraw the popup to show another PR, a title, the clipboard) or Unicode that
+# reverses how text reads. Every gh answer is cleaned on its way in: C0 and C1
+# controls (raw, and as JSON's \u escapes, which jq -r would turn back into
+# raw ones) and the bidi overrides go; tabs and new lines stay (2026-12-01).
+gh_clean() {
+  LC_ALL=C sed -E 's/\\u00(0[0-8bcdefBCDEF]|1[0-9a-fA-F]|7[fF]|[89][0-9a-fA-F])//g; s/\\u(202[a-eA-E]|206[6-9])//g' |
+    LC_ALL=C sed -E $'s/\xc2[\x80-\x9f]//g; s/\xe2\x80[\xaa-\xae]//g; s/\xe2\x81[\xa6-\xa9]//g' |
+    LC_ALL=C tr -d '\000-\010\013\014\016-\037\177'
+}
+gh() { command gh "$@" | gh_clean; return "${PIPESTATUS[0]}"; }
+
 # Per PR (overview, checks, comments); the list comes from one search query.
 VIEW_FIELDS=number,title,author,headRefName,baseRefName,isDraft,additions,deletions,changedFiles,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,state,url,isCrossRepository,labels,statusCheckRollup,body,comments,files,latestReviews,reviews,reviewRequests,mergeable,mergeStateStatus,assignees
 SEARCH='query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest {
@@ -1490,6 +1503,18 @@ tool_pr_diff() {
   return 0
 }
 
+# claim <dir>: takes the request's first answer. The popup, the phone
+# (through ekatva) and the timeout each try mkdir "claimed": only one gets it,
+# and only that one writes the answer, so a late answer changes nothing.
+claim() { mkdir "$1/claimed" 2>/dev/null; }
+
+# answer_of <dir>: the answer once it's written (the claim comes a moment before it).
+answer_of() {
+  local i
+  for ((i = 0; i < 20; i++)); do [ -s "$1/answer" ] && break; sleep 0.1; done
+  cat "$1/answer" 2>/dev/null
+}
+
 # ask_approval <what> <details> [<text>]: asks the user. 0 yes (the text,
 # maybe edited, in $ASKED_TEXT), 1 no or no answer in time, 2 no way to ask.
 ask_approval() {
@@ -1506,6 +1531,15 @@ ask_approval() {
   printf '%s' "${ASK_URL:-}" >"$d/url"; printf '%s' "${ASK_LOG:-}" >"$d/log"
   [ -n "${ASK_DIFF:-}" ] && printf '%s\n' "$ASK_DIFF" >"$d/diff"
   [ $# -ge 3 ] && { printf '%s' "$3" >"$d/text"; printf '%s' "$3" >"$d/orig"; }
+  # On the phone too, through ekatva when it runs (optional): the first answer,
+  # here or there, wins. It writes the phone's answer into this folder as the
+  # popup does (and "method" when the phone chose another way to merge).
+  local phone=0 phone_pid=""
+  if [ -n "${ASK_PHONE:-}" ] && command -v ekatva >/dev/null && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/ekatva-root.sock" ]; then
+    printf '%s' "$ASK_PHONE" >"$d/phone.json"
+    ekatva sangam-ask "$d" </dev/null >/dev/null 2>&1 &
+    phone=1 phone_pid=$!
+  fi
   # A tmux popup: on the agent's own pane when it runs in tmux, else on the
   # tmux client used last.
   if command -v tmux >/dev/null && tmux list-clients >/dev/null 2>&1; then
@@ -1522,16 +1556,35 @@ ask_approval() {
     fi
   fi
   # No tmux: a notification with Approve / Decline buttons (no editing).
+  # (-p: its id first, so it can be closed when the phone answers instead.)
+  local notice=0
   if ((!shown)) && command -v notify-send >/dev/null; then
-    ( a=$(timeout "$ASK_TIMEOUT" notify-send -a sangam ${ICON:+-i "$ICON"} -u critical -t 0 --wait \
-          -A yes=Approve -A no=Decline "${ASK_WHO:-An agent} wants to $1" "$(head -c 600 "$d/details"; [ -f "$d/text" ] && { echo; head -c 600 "$d/text"; })" 2>/dev/null)
-      [ -e "$d/answer" ] || echo "${a:-no}" >"$d/answer" ) &
-    shown=1
+    ( timeout "$ASK_TIMEOUT" notify-send -a sangam ${ICON:+-i "$ICON"} -u critical -t 0 -p --wait \
+          -A yes=Approve -A no=Decline "${ASK_WHO:-An agent} wants to $1" "$(head -c 600 "$d/details"; [ -f "$d/text" ] && { echo; head -c 600 "$d/text"; })" >"$d/notice" 2>/dev/null
+      a=$(sed -n 2p "$d/notice" 2>/dev/null)
+      [ -n "$a" ] && claim "$d" && echo "$a" >"$d/answer" ) &
+    shown=1 notice=1
   fi
-  ((shown)) || { rm -rf "$d"; return 2; }
+  # ekatva there but its daemon isn't (sangam-ask exits 3 at once), or an
+  # older ekatva without sangam-ask (any other error): nobody will answer on
+  # the phone, so don't wait for it.
+  if ((phone && !shown)); then
+    for ((i = 0; i < 15; i++)); do kill -0 "$phone_pid" 2>/dev/null || break; sleep 0.1; done
+    if ! kill -0 "$phone_pid" 2>/dev/null; then wait "$phone_pid"; [ $? -ne 0 ] && phone=0; fi
+  fi
+  ((shown || phone)) || { rm -rf "$d"; return 2; }
   for ((i = 0; i < ASK_TIMEOUT * 2; i++)); do [ -s "$d/answer" ] && break; sleep 0.5; done
+  # No answer in time: a no, unless one is being written right now.
+  if [ ! -s "$d/answer" ] && claim "$d"; then echo no >"$d/answer"; fi
+  local ans; ans=$(answer_of "$d")
+  # Answered on the phone: the notification's buttons go.
+  if ((notice)) && [ "$(sed -n 2p "$d/notice" 2>/dev/null)" = "" ]; then
+    local id; id=$(sed -n 1p "$d/notice" 2>/dev/null)
+    [[ $id =~ ^[0-9]+$ ]] && command -v gdbus >/dev/null && timeout 5 gdbus call --session --dest org.freedesktop.Notifications \
+      --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+  fi
   ASKED_TEXT=$(cat "$d/text" 2>/dev/null)
-  local ans; ans=$(cat "$d/answer" 2>/dev/null)
+  ASKED_METHOD=$(cat "$d/method" 2>/dev/null)
   rm -rf "$d"
   [ "$ans" = yes ]
 }
@@ -1700,7 +1753,7 @@ vis_len() { local t; t=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$1"); printf '%s' "${#t}"
 # approve_result <yes|no|expired> <dir>: a moment saying what your answer did,
 # then the popup closes. The answer is already written: the agent goes on.
 approve_result() {
-  local d=$2 W H big sub tiny col kind
+  local d=$2 W H big sub tiny col kind where=${3:-}
   W=$(tput cols) H=$(tput lines); kind=$(cat "$d/kind" 2>/dev/null)
   case $1 in
     yes) col=$green big="✓ Approved"
@@ -1713,8 +1766,13 @@ approve_result() {
       esac
       tiny="closing" ;;
     no) col=$red big="✗ Declined" sub="Nothing was done. $(cat "$d/who") has been told." tiny="closing" ;;
+    gone) col=$dim big="Answered elsewhere" sub="Nothing more to do here." tiny="closing" ;;
     *) col=$gold big="Expired: no answer in $((ASK_TIMEOUT / 60)) minutes" sub="Counted as a no. Nothing was done." tiny="the agent can ask again" ;;
   esac
+  if [ "$where" = phone ]; then
+    big="$big on your phone"
+    [ "$1" = yes ] && [ -s "$d/method" ] && [ "$(cat "$d/method")" = squash ] && sub="It squashes and merges into $(cat "$d/target") now."
+  fi
   printf '\e[2J'
   at $((H / 2 - 1)) $(((W - ${#big}) / 2 > 1 ? (W - ${#big}) / 2 : 1)); printf '%s\e[1m%s%s' "$col" "$(cut_to "$big" $((W - 2)))" "$r"
   at $((H / 2)) $(((W - ${#sub}) / 2 > 1 ? (W - ${#sub}) / 2 : 1)); printf '%s%s%s' "$fg" "$(cut_to "$sub" $((W - 2)))" "$r"
@@ -1809,7 +1867,9 @@ upgrade_request() {
 approve_ui() {
   local d=$SANGAM_ASK k left shown="" since redraw=1 ed line f
   [ -d "$d" ] || exit 1
-  trap '[ -s "$d/answer" ] || echo no >"$d/answer"; printf "\e[?25h\e[?1049l"' EXIT
+  # Closed without an answer (killed, the tmux client gone): a no, unless
+  # someone has answered.
+  trap 'claim "$d" && echo no >"$d/answer"; printf "\e[?25h\e[?1049l"' EXIT
   trap 'redraw=1' WINCH
   since=$(cat "$d/since" 2>/dev/null || date +%s)
   [ -e "$d/kind" ] || upgrade_request "$d"
@@ -1820,7 +1880,14 @@ approve_ui() {
   while IFS= read -rsn1 -t 0.4 _; do :; done
   while :; do
     left=$((ASK_TIMEOUT - $(date +%s) + since))
-    ((left > 0)) || { echo no >"$d/answer"; approve_result expired "$d"; return; }
+    # sangam is done with it (answered elsewhere, or it gave up): close.
+    [ -d "$d" ] || { approve_result gone "$d"; return; }
+    # Answered on the phone (ekatva has the claim), even before the popup drew: say so and close.
+    if [ -d "$d/claimed" ] || [ -s "$d/answer" ]; then approve_result "$(answer_of "$d")" "$d" phone; return; fi
+    if ((left <= 0)); then
+      claim "$d" && { echo no >"$d/answer"; approve_result expired "$d"; return; }
+      continue
+    fi
     if ((redraw)); then redraw=0 shown=""; approve_draw "$d"; fi
     if [ "$left" != "$shown" ]; then
       shown=$left
@@ -1828,8 +1895,8 @@ approve_ui() {
     fi
     k=""; IFS= read -rsn1 -t 1 k || continue
     case $k in
-      y) echo yes >"$d/answer"; approve_result yes "$d"; return ;;
-      n | N | q | $'\e') echo no >"$d/answer"; approve_result no "$d"; return ;;
+      y) claim "$d" || continue; echo yes >"$d/answer"; approve_result yes "$d"; return ;;
+      n | N | q | $'\e') claim "$d" || continue; echo no >"$d/answer"; approve_result no "$d"; return ;;
       j) SCROLL=$((SCROLL + 1)); approve_frame ;;
       k) SCROLL=$((SCROLL - 1)); approve_frame ;;
       e | E)  # an editor with arguments (code --wait) splits into words
@@ -1871,6 +1938,16 @@ pr_facts() {
     (if $size != "" then "F\tSize\t+\(.additions // 0) -\(.deletions // 0) in \(.changedFiles // 0) files" else empty end)' <<<"$PR_JSON")
 }
 
+# phone_text <comment|review> <event> <text> <people>: what ekatva's phone
+# shows for a comment or a review (the PR, its branches, the text, who's told).
+phone_text() {
+  local pj=${PR_JSON:-}; [ -n "$pj" ] || pj='{}'
+  jq -c --arg kind "$1" --arg ev "$2" --arg text "$3" --arg people "$4" --arg repo "$REPO" --argjson n "$N" '
+    {kind: $kind, event: (if $ev == "" then null else $ev end), repo: $repo, number: $n,
+     title: (.title // ""), url: (.url // ""), head: (.headRefName // ""), base: (.baseRefName // ""),
+     text: $text, notify: ($people | split("\n") | map(split("\t")[0]) | map(select(. != "")))}' <<<"$pj" 2>/dev/null
+}
+
 # notified <text>: who GitHub tells about a comment or review, one "login\trole"
 # a line: the author, the reviewers, anyone the text tags. Not you.
 notified() {
@@ -1895,6 +1972,7 @@ tool_pr_comment() {
   pr_facts
   people=$(notified "$body")
   [ -n "$people" ] && ASK_FACTS+=$'\nH\t \nH\tWho gets notified\n'$(sed 's/^/P\t/' <<<"$people")
+  ASK_PHONE=$(phone_text comment "" "$body" "$people") \
   ASK_WHY=$(arg why) ASK_KIND=Comment ASK_REF="$REPO#$N" ASK_TONE=care ASK_SAY="comment as" ASK_TARGET=$ACCT ASK_ACTION="Post the comment" \
     ASK_TITLE="the comment, as it will show" ASK_CHIPS=$'warn\tpublic on the PR\n'$(notify_chip "$people") \
     asked "comment on $REPO#$N" "$PR_TITLE"$'\n'"as $ACCT" "$body" || return 1
@@ -1933,6 +2011,7 @@ tool_pr_review() {
     APPROVED:*) ASK_FACTS+=$'\nF\t·\tReplaces your earlier approval' ;;
     CHANGES_REQUESTED:*) ASK_FACTS+=$'\nF\t·\tReplaces your earlier request for changes' ;;
   esac
+  ASK_PHONE=$(phone_text review "$ev" "$body" "$people") \
   ASK_WHY=$(arg why) ASK_KIND=Review ASK_REF="$REPO#$N" ASK_TONE=care ASK_SAY="" ASK_TARGET="$what" ASK_AFTER=" as $ACCT" ASK_ACTION=$action \
     ASK_TITLE="the review, as it will show" ASK_CHIPS=$chips ASK_DIFF=$(timeout 20 gh pr diff "$N" -R "$REPO" --color=never 2>/dev/null) \
     asked "$verb" "$PR_TITLE"$'\n'"as $ACCT" "$body" || return 1
@@ -2073,11 +2152,33 @@ tool_pr_merge() {
     case $how in squash) say="squash and merge into" ;; rebase) say="rebase and merge into" ;; *) say="merge into" ;; esac
     target=$base after="" action="Merge into $base"
   fi
-  ASK_WHY=$(arg why) ASK_KIND=$([ "$auto" = true ] && echo Auto-merge || echo Merge) ASK_REF="$REPO#$N" ASK_TONE=danger ASK_SAY=$say ASK_TARGET=$target ASK_AFTER=$after ASK_ACTION=$action \
+  # What the phone shows (ekatva): the branches, the latest commit, every check.
+  local phone
+  phone=$(jq -c --arg repo "$REPO" --argjson n "$N" --arg how "$how" --argjson auto "$([ "$auto" = true ] && echo true || echo false)" \
+    --argjson del "$([ "$del" = true ] && echo true || echo false)" --argjson ready "$( ((nready)) && echo false || echo true)" \
+    --arg why_not "$why_not" --arg rv "$review" --arg cf "$conflicts" '
+    def secs($a; $b): if ($a // "") != "" and ($b // "") != "" then (($b | fromdateiso8601) - ($a | fromdateiso8601)) else null end;
+    def cstate: (.conclusion // .state // "") as $c | (.status // "COMPLETED") as $s
+      | if ($c | test("FAILURE|ERROR|TIMED_OUT|CANCELLED|ACTION_REQUIRED|STARTUP_FAILURE")) then "no"
+        elif $s != "COMPLETED" or ($c | test("PENDING|EXPECTED")) then "wait"
+        elif ($c | test("SUCCESS|NEUTRAL|SKIPPED")) then "ok" else "none" end;
+    def pair($t): ($t | split("\t")) as $p | {state: $p[0], text: ($p[1] // "")};
+    (.commits | last) as $c
+    | {repo: $repo, number: $n, title, url, head: .headRefName, base: .baseRefName, method: $how, auto: $auto,
+       deleteBranch: $del, commits: (.commits | length), ready: $ready, whyNot: (if $ready then null else $why_not end),
+       latest: (if $c then {sha: $c.oid[0:7], headline: $c.messageHeadline,
+                            author: (($c.authors // [])[0] | (.login // .name // "")),
+                            at: (if $c.committedDate then ($c.committedDate | fromdateiso8601) * 1000 else null end)} else null end),
+       checks: [(.statusCheckRollup // [])[] | {name: (.name // .context // "check"), state: cstate,
+                seconds: secs(.startedAt; .completedAt), url: (.detailsUrl // .targetUrl // null)}],
+       review: pair($rv), conflicts: pair($cf)}' <<<"$j" 2>/dev/null)
+  ASK_PHONE=$phone ASK_WHY=$(arg why) ASK_KIND=$([ "$auto" = true ] && echo Auto-merge || echo Merge) ASK_REF="$REPO#$N" ASK_TONE=danger ASK_SAY=$say ASK_TARGET=$target ASK_AFTER=$after ASK_ACTION=$action \
     ASK_TITLE=$title ASK_CHIPS=$chips ASK_FACTS=$facts ASK_FRAME=$frame ASK_URL=$(jq -r .url <<<"$j") ASK_LOG=$failed_url \
     ASK_DIFF=$(timeout 20 gh pr diff "$N" -R "$REPO" --color=never 2>/dev/null) \
     asked "$([ "$auto" = true ] && echo "turn on auto-merge ($label) for" || echo "merge ($label)") $REPO#$N" \
     "$title"$'\n'"$head → $base"$'\n'"as $ACCT$([ "$del" = true ] && echo ", then delete the branch")" || return 1
+  # The phone may have chosen another way to merge (e.g. squash instead).
+  case ${ASKED_METHOD:-} in squash | merge | rebase) how=$ASKED_METHOD ;; esac
   # From /: with --delete-branch, gh would also switch and delete branches
   # of a local clone it runs in.
   local flags=("--$how")

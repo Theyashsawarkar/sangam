@@ -4,6 +4,15 @@ Newest first.
 
 ## Unreleased
 
+- **Security: what GitHub sends can't drive your terminal.** A PR's title, body, comments or branch name could carry terminal escapes (redrawing the popup to show another PR) or Unicode that reverses how text reads; every `gh` answer is cleaned of control characters and bidi overrides on its way in.
+- Without tmux and with an older ekatva (no `sangam-ask`), sangam no longer waits 10 minutes for a phone that can't answer.
+- The approval tests wait for the popup to draw instead of a fixed pause (they failed now and then on a busy machine).
+- Fixed: an answer from the popup and one from the phone at the same moment could mix (the phone's method or text with the popup's yes), and the popup could show "Approved" for a request already answered the other way. The first answer now takes a claim (`mkdir claimed`: one of them only), whoever it is: the popup, the phone, the notification's buttons or the timeout; a later one changes nothing and the popup says where it was answered.
+- Fixed: the popup stayed open after the phone answered if its diff or editor was open, or if the phone answered before it drew; it closes and says so, and says *Answered elsewhere* when sangam is done with the request.
+- Fixed: without tmux, the Approve / Decline notification stayed for 10 minutes after the phone answered; it closes now.
+- Fixed: with ekatva installed but its service down, sangam waited the full 10 minutes for a phone that couldn't answer; it answers at once (no way to ask) instead.
+- **Comments and reviews on your phone too**: `pr_comment` and `pr_review` also go to ekatva's phone when it runs, with the text and who gets notified; text edited on the phone is what gets posted (as `e` in the popup).
+- **Answer a merge on your phone** (with [ekatva](https://github.com/Theyashsawarkar/ekatva), optional): when ekatva runs, `pr_merge` also sends the request to the phone (`ekatva sangam-ask`), with the branches, the latest commit and every check; the first answer, phone or popup, wins. The phone can choose Squash merge instead of the method the agent asked for, and sangam merges that way. Answered on the phone, the popup says so ("Approved on your phone") and closes. Without ekatva nothing changes.
 - Website: pranali joins the family list in the footer; the site builder passes ruff.
 - The website, closer to Vayu's own: the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, the page you're on as the white pill, glass "On this page" and footer panels, releases as cards. No glow behind the logo, no coloured line beside the verse.
 - The website has Vayu's Spatial look: graphite glass, a floating navigation bar, near-white for links and the main button, and the tool's own colour only as its signature (the logo's glow, the shloka's line, the release dots). No more all-caps labels.

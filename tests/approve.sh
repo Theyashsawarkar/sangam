@@ -27,9 +27,14 @@ stop() { t kill-server 2>/dev/null; while t has-session 2>/dev/null; do sleep .1
 open() {  # open <name> <w> <h>
   stop
   t new -d -s o -x "$2" -y "$3" "env -u TMUX SANGAM_ASK='$tmp/$1' bash '$here/bin/sangam' --approve-ui; sleep 30"
-  sleep 1.2
+  # Until it has drawn (its countdown is the last thing drawn), not a guess
+  # at how long that takes on a busy machine.
+  for _ in $(seq 40); do t capture-pane -p -t o 2>/dev/null | grep -q 'is a no\|no answer' && break; sleep 0.1; done
+  sleep 0.3
 }
 screen() { t capture-pane -p -t o; }
+# drawn: waits until the popup has drawn (its countdown comes last), at most 4 s.
+drawn() { for _ in $(seq 40); do t capture-pane -p -t o 2>/dev/null | grep -q 'is a no\|no answer' && break; sleep 0.1; done; sleep 0.3; }
 
 request show; open show 150 40
 s=$(screen)
@@ -128,7 +133,7 @@ done
 [ ! -s "$tmp/old-err" ] || fail "old request: errors: $(cat "$tmp/old-err")"
 stop
 # ... and with text, which stays the text you can edit
-printf 'hello team' >"$old/text"; rm -f "$old/kind"; date +%s >"$old/since"
+printf 'hello team' >"$old/text"; rm -rf "$old/kind" "$old/answer" "$old/claimed"; date +%s >"$old/since"
 t new -d -s o -x 150 -y 40 "env -u TMUX SANGAM_ASK='$old' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.2
 s=$(screen)
 for want in "Fix the thing" "hello team" "Edit"; do grep -qF "$want" <<<"$s" || fail "old request with text: missing $want"; done
@@ -205,7 +210,7 @@ seen "Who gets notified" facts; seen "P"$'\t'"priya"$'\t'"author" facts; seen "P
 seen "notifies 3 people" chips; grep -qP '^P\tsam\t' "$tmp/seen/facts" && fail "you are on the notified list"
 # and on screen: the people, and the text as GitHub shows it
 printf 'Claude Code' >"$tmp/seen/who"; printf '## Heading\nsee `x.go` @dana-r\n' >"$tmp/seen/text"; cp "$tmp/seen/text" "$tmp/seen/orig"; date +%s >"$tmp/seen/since"; rm -f "$tmp/seen/answer"
-stop; t new -d -s o -x 150 -y 40 "env -u TMUX SANGAM_ASK='$tmp/seen' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.2; s=$(screen)
+stop; t new -d -s o -x 150 -y 40 "env -u TMUX SANGAM_ASK='$tmp/seen' bash '$here/bin/sangam' --approve-ui; sleep 30"; drawn; s=$(screen)
 for want in "wants to comment as sam" "· priya author" "· dana-r mentioned" "Edit first" "j/k scroll" "see x.go @dana-r"; do grep -qF "$want" <<<"$s" || fail "comment screen: missing $want"; done
 grep -qF "## Heading" <<<"$s" && fail "comment screen: shows the heading's #"
 
@@ -213,6 +218,38 @@ out=$(call pr_review '{"pr":"acme/shop#9","event":"request_changes","body":"Plea
 grep -q "Review submitted" <<<"$out" || fail "review: $out"
 seen "request changes" target; seen " as sam" after; seen "blocks the merge" chips; seen "notifies priya" chips; seen "diff --git" diff
 seen "This review" facts; seen "Request changes" facts; seen "Replaces your earlier approval" facts
+
+# Answered on the phone (ekatva writes the answer, and the method when it changed it):
+# the popup says so and closes.
+ph=$tmp/phone; mkdir -p "$ph"; printf 'Claude Code' >"$ph/who"; printf 'merge (merge) acme/shop#7' >"$ph/what"
+printf 'Fix the thing\nfix/x → main · open\nmergeable: mergeable (clean) · review: approved · checks: pass\nas sam\n' >"$ph/details"; : >"$ph/why"; date +%s >"$ph/since"
+stop; t new -d -s o -x 150 -y 40 "env -u TMUX SANGAM_RESULT_SECS=5 SANGAM_ASK='$ph' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.2
+mkdir "$ph/claimed"; printf 'squash\n' >"$ph/method"; printf 'yes\n' >"$ph/answer"; sleep 1.5; s=$(screen)
+grep -qF "Approved on your phone" <<<"$s" || fail "phone answer: popup doesn't say so"
+grep -qF "squashes and merges into main" <<<"$s" || fail "phone answer: doesn't say it squashes"
+stop
+
+# The phone has the claim (its answer being written): y in the popup changes nothing.
+request race; stop
+t new -d -s o -x 120 -y 30 "env -u TMUX SANGAM_RESULT_SECS=3 SANGAM_ASK='$tmp/race' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.2
+mkdir "$tmp/race/claimed"; t send-keys -t o y; sleep .3; printf 'no\n' >"$tmp/race/answer"; sleep 1.2
+[ "$(cat "$tmp/race/answer")" = no ] || fail "race: the popup's y overwrote the phone's answer"
+grep -qF "Declined on your phone" <<<"$(screen)" || fail "race: the popup doesn't say the phone answered"
+stop
+
+# Answered before the popup drew (the phone was quicker): it says so at once.
+request before; mkdir "$tmp/before/claimed"; echo yes >"$tmp/before/answer"; stop
+t new -d -s o -x 120 -y 30 "env -u TMUX SANGAM_RESULT_SECS=3 SANGAM_ASK='$tmp/before' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.4
+grep -qF "Approved on your phone" <<<"$(screen)" || fail "answered before it drew: popup still asks"
+stop
+
+# sangam is done with the request (the folder went, e.g. while the diff was open): it closes.
+request gone; stop
+t new -d -s o -x 120 -y 30 "env -u TMUX SANGAM_RESULT_SECS=3 SANGAM_ASK='$tmp/gone' bash '$here/bin/sangam' --approve-ui; sleep 30"; sleep 1.2
+rm -rf "$tmp/gone"; sleep 1.5
+grep -qF "Answered elsewhere" <<<"$(screen)" || fail "folder gone: the popup stays"
+[ ! -e "$tmp/gone" ] || fail "folder gone: the popup made it again"
+stop
 
 [ "$fails" -eq 0 ] && echo "approve popup: ok"
 exit "$fails"
