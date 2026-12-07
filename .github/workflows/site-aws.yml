@@ -1,0 +1,33 @@
+# Publishes docs/ to the sites on AWS (S3 + CloudFront), at the host in docs/CNAME.
+# The AWS role, bucket and distribution come from this repo's Actions variables
+# AWS_SITES_ROLE, SITES_BUCKET and SITES_DISTRIBUTION (no keys: GitHub OIDC).
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", ".github/workflows/site-aws.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: site-aws
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_SITES_ROLE }}
+          aws-region: ap-south-1
+      - name: Upload docs/ and refresh the cache
+        env:
+          BUCKET: ${{ vars.SITES_BUCKET }}
+          DIST: ${{ vars.SITES_DISTRIBUTION }}
+        run: |
+          host=$(tr -d '[:space:]' < docs/CNAME)
+          case "$host" in *.theyashsawarkar.dev) ;; *) echo "docs/CNAME is not a theyashsawarkar.dev host: $host"; exit 1;; esac
+          aws s3 sync docs/ "s3://$BUCKET/$host/" --delete --exclude CNAME --exclude .nojekyll
+          aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/$host/*" --query Invalidation.Id --output text
