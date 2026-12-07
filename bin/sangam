@@ -1515,6 +1515,22 @@ answer_of() {
   cat "$1/answer" 2>/dev/null
 }
 
+# ask_diff: the PR's diff for an approval, cut to ASK_DIFF_MAX bytes. It reaches the popup in
+# an environment variable, and Linux refuses to start a program when one variable is over
+# 128 KiB ("Argument list too long"), so a big PR could never be asked about, or merged. The
+# cut ends with a line saying so; the whole diff is on GitHub.
+ASK_DIFF_MAX=100000
+ask_diff() {
+  local d
+  d=$(timeout 20 gh pr diff "$N" -R "$REPO" --color=never 2>/dev/null) || return 0
+  if ((${#d} > ASK_DIFF_MAX)); then
+    printf '%s\n\n... (diff cut at %d KB of %d KB; the whole diff is on GitHub)\n' \
+      "${d:0:ASK_DIFF_MAX}" $((ASK_DIFF_MAX / 1000)) $((${#d} / 1000))
+  else
+    printf '%s' "$d"
+  fi
+}
+
 # ask_approval <what> <details> [<text>]: asks the user. 0 yes (the text,
 # maybe edited, in $ASKED_TEXT), 1 no or no answer in time, 2 no way to ask.
 ask_approval() {
@@ -2013,7 +2029,7 @@ tool_pr_review() {
   esac
   ASK_PHONE=$(phone_text review "$ev" "$body" "$people") \
   ASK_WHY=$(arg why) ASK_KIND=Review ASK_REF="$REPO#$N" ASK_TONE=care ASK_SAY="" ASK_TARGET="$what" ASK_AFTER=" as $ACCT" ASK_ACTION=$action \
-    ASK_TITLE="the review, as it will show" ASK_CHIPS=$chips ASK_DIFF=$(timeout 20 gh pr diff "$N" -R "$REPO" --color=never 2>/dev/null) \
+    ASK_TITLE="the review, as it will show" ASK_CHIPS=$chips ASK_DIFF=$(ask_diff) \
     asked "$verb" "$PR_TITLE"$'\n'"as $ACCT" "$body" || return 1
   [ "$ev" = approve ] || [ -n "$ASKED_TEXT" ] || { echo "Nothing done: the user emptied the review."; return 1; }
   out=$(timeout 60 gh pr review "$N" -R "$REPO" "$flag" ${ASKED_TEXT:+--body-file -} <<<"$ASKED_TEXT" 2>&1) || { echo "gh pr review failed: $out"; return 1; }
@@ -2174,7 +2190,7 @@ tool_pr_merge() {
        review: pair($rv), conflicts: pair($cf)}' <<<"$j" 2>/dev/null)
   ASK_PHONE=$phone ASK_WHY=$(arg why) ASK_KIND=$([ "$auto" = true ] && echo Auto-merge || echo Merge) ASK_REF="$REPO#$N" ASK_TONE=danger ASK_SAY=$say ASK_TARGET=$target ASK_AFTER=$after ASK_ACTION=$action \
     ASK_TITLE=$title ASK_CHIPS=$chips ASK_FACTS=$facts ASK_FRAME=$frame ASK_URL=$(jq -r .url <<<"$j") ASK_LOG=$failed_url \
-    ASK_DIFF=$(timeout 20 gh pr diff "$N" -R "$REPO" --color=never 2>/dev/null) \
+    ASK_DIFF=$(ask_diff) \
     asked "$([ "$auto" = true ] && echo "turn on auto-merge ($label) for" || echo "merge ($label)") $REPO#$N" \
     "$title"$'\n'"$head → $base"$'\n'"as $ACCT$([ "$del" = true ] && echo ", then delete the branch")" || return 1
   # The phone may have chosen another way to merge (e.g. squash instead).
