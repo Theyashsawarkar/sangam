@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "सं गच्छध्वं सं वदध्वं सं वो मनांसि जानताम् ।\nदेवा भागं यथा पूर्वे संजानाना उपासते ॥"
 shloka_meaning = "Move together, speak together, let your minds agree, as the gods of old shared their part in harmony."
 shloka_source = "Ṛgveda 10.191.2"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "Pull requests, without leaving the terminal."
+more = "sangam is for the part of the day spent on pull requests: finding the ones waiting for you, reading them, reviewing and merging. It runs like lazygit, on top of the GitHub CLI, so it uses your existing sign-in and needs no token or server."
+
+[[ideas]]
+title = "Sections, like saved searches"
+text = "Waiting for you, yours, and any search you keep."
+icon = "eye"
+
+[[ideas]]
+title = "Failed CI, cleaned up"
+text = "The failing step's log, without the noise."
+icon = "live"
+
+[[ideas]]
+title = "A merge panel that knows"
+text = "What the PR still needs before it can merge."
+icon = "shield"
