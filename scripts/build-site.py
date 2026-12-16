@@ -605,7 +605,7 @@ def doc_page(meta, title, sub, article, toc, depth=0, active=""):
 {signoff(meta)}"""
     tabs = (tab(f"{up}index.html", "tour", "Home") + tab(f"{up}guide.html", "docs", "Guide", active == "guide")
             + tab(f"{up}changelog.html", "release", "Changelog", active == "changelog")
-            + (tab(f"{up}adr/index.html", "file", "Decisions", active == "adr") if active != "noadr" else "")
+            + (tab(f"{up}adr/index.html", "file", "Decisions", active == "adr") if meta.get("_has_adrs") else "")
             + extra_tabs(meta, depth, active) + tab(f"{GH}/{name}", "github", "GitHub"))
     return shell(meta, f"{title} · {name}", sub or meta["tagline"], body, depth, tabs)
 
@@ -679,7 +679,14 @@ def build():
     name = meta["name"]
     files = {}
 
+    own = {}                                   # the handbook's pages, once read: a link to this site's own address goes there
+
     def link_map(u):
+        if u.startswith(home(name)) and own:
+            key, _, anchor = u[len(home(name)):].partition("#")
+            key = key.strip("/")
+            if key in own or not key:
+                return (key + ".html" if key else "index.html") + ("#" + anchor if anchor else "")
         if u.startswith(("http://", "https://", "#", "mailto:")):
             return u
         u = u.lstrip("./")
@@ -736,10 +743,12 @@ def build():
         changelog.append((v if v[0:1] in "vU" else "v" + v, first[:120]))
     adrdir = os.path.join(ROOT, "docs", "adr")
     adrs = sorted(f for f in os.listdir(adrdir) if re.match(r"\d{4}-.+\.md$", f)) if os.path.isdir(adrdir) else []
+    meta["_has_adrs"] = bool(adrs)
 
     if meta.get("pages_dir") and os.path.isdir(os.path.join(ROOT, meta["pages_dir"])):
         pages = handbook(meta, link_map)
         slugs = {rel for rel, *_ in pages}
+        own.update(dict.fromkeys(slugs))
 
         def plink(u, depth):
             up = "../" * depth
@@ -798,8 +807,9 @@ def build():
             num, st, out_name = f[:4], status.split()[0].lower().strip(".,"), f[:-3] + ".html"
             md = re.sub(r"(?mi)^\*\*(Status|Date):?\*\*.*\n?", "", md)
             md = re.sub(r"(?m)^# .*\n", "", md, count=1)
-            body = markdown(md, lambda u: "../" + link_map(u) if not u.startswith(("http", "#")) and not u.endswith(".md") else
-                            (os.path.basename(u)[:-3] + ".html" if re.match(r"\d{4}-", os.path.basename(u)) else link_map(u)), None)
+            body = markdown(md, lambda u: u if u.startswith(("http", "#", "mailto:")) else
+                            ("../" + link_map(u) if not u.endswith(".md") else
+                             (os.path.basename(u)[:-3] + ".html" if re.match(r"\d{4}-", os.path.basename(u)) else link_map(u))), None)
             head = f'<p class="adrmeta"><span class="status {st}">{esc(status)}</span><span>ADR {num}{" · " + esc(date) if date else ""}</span></p>'
             card_title = re.sub(r"^\d+\.\s*", "", title)
             files["adr/" + out_name] = doc_page(meta, card_title, "", head + body, [], 1, "adr").encode()
