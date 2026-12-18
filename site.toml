@@ -28,3 +28,38 @@ icon = "live"
 title = "A merge panel that knows"
 text = "What the PR still needs before it can merge."
 icon = "shield"
+
+# the tour on the home page (made by ~/dotfiles/tour: make.sh sangam /home/yash/.cache/vayu-tours/wt-pub/sangam); times in seconds
+[tour]
+len = 40
+label = "A 40 second tour of sangam: every pr waiting on you, read it before you merge, checks at a glance, your sections"
+
+[[tour.chapters]]
+t = 0
+name = "sangam"
+keys = []
+
+[[tour.chapters]]
+t = 12.2
+name = "Every PR waiting on you"
+keys = ["j", "k"]
+
+[[tour.chapters]]
+t = 17.0
+name = "Read it before you merge"
+keys = ["1", "2"]
+
+[[tour.chapters]]
+t = 22.6
+name = "Checks at a glance"
+keys = ["3"]
+
+[[tour.chapters]]
+t = 27.6
+name = "Your sections"
+keys = ["L"]
+
+[[tour.chapters]]
+t = 35.6
+name = "Install"
+keys = []

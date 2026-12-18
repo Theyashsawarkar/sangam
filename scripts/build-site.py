@@ -460,15 +460,23 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
                   f'loading="eager"></figure>')
     else:
         figure = ""
+    # a retired tool (site.toml [retired] by, why): its page stays for anyone who still wants it, and says what replaced it
+    ret = meta.get("retired")
+    retired = (f'<p class="retired"><span class="dot" aria-hidden="true"></span><span>Retired from Vayu: {inline(ret["why"], link)} '
+               f'It still works, and its code stays here for anyone who wants it.</span></p>') if ret else ""
+    cta = (f'<a class="btn primary" href="{home(ret["by"])}">Use {esc(ret.get("by_name", ret["by"]))} instead</a><a class="btn" href="#install">Install {esc(name)} anyway</a>'
+           if ret else
+           f'<a class="btn primary" href="#install">Install {esc(name)}</a>'
+           + ('<a class="btn" href="try.html">Try it in your browser</a>' if meta.get("demo") else '<a class="btn" href="#features">See what it does</a>'))
     hero = f"""<header class="hero">
   <a class="brand" href="#top" aria-label="{esc(name)}"><img class="logo tile" src="assets/logo.svg" alt="" width="76" height="76"><span aria-hidden="true">{esc(name)}</span></a>
   <h1 class="verse{' long' if max(len(l1.strip()), len(l2.strip())) > 30 else ''}" lang="sa"><span class="sr-only" lang="en">{esc(name)}. </span><span class="l1">{esc(l1.strip())}</span><span class="l2">{esc(l2.strip())}</span></h1>
   <p class="gloss">{esc(meta["shloka_meaning"])}<cite>{esc(meta["shloka_source"])}</cite></p>
   <div class="hero-row">
     <div class="pitch">
-      <p class="lead">{inline(lead, link)}</p>
+      {retired}<p class="lead">{inline(lead, link)}</p>
       <p class="more">{inline(more, link)}</p>
-      <div class="cta"><a class="btn primary" href="#install">Install {esc(name)}</a>{'<a class="btn" href="try.html">Try it in your browser</a>' if meta.get("demo") else '<a class="btn" href="#features">See what it does</a>'}</div>
+      <div class="cta">{cta}</div>
     </div>
     {figure}
   </div>
