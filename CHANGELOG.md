@@ -2,7 +2,7 @@
 
 Newest first.
 
-## Unreleased
+## v2.5.1 -- 2026-12-20
 
 - Fixed: a big PR (a 3,600-line one) could not be merged or reviewed: its whole diff went to the approval popup in one environment variable, and Linux won't start a program when one is over 128 KiB ("Argument list too long"), so no popup opened and nothing happened. The popup now gets the first 100 KB of the diff, with a line saying it was cut.
 - **Security: what GitHub sends can't drive your terminal.** A PR's title, body, comments or branch name could carry terminal escapes (redrawing the popup to show another PR) or Unicode that reverses how text reads; every `gh` answer is cleaned of control characters and bidi overrides on its way in.

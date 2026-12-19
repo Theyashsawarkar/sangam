@@ -94,7 +94,7 @@ FZF_COLORS=${VARNA_FZF_COLORS:-"bg:-1,bg+:$(hex "$RGB_SEL"),fg:$FGH,fg+:$(hex "$
 FZF_COLORS+=",header:$DIMH,header-border:$LINEH,header-label:$DIMH"
 
 STATES=(open merged closed all)
-VERSION=2.5.0
+VERSION=2.5.1
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/sangam/sections
 CROOT=${XDG_CACHE_HOME:-$HOME/.cache}/sangam
 # Sections from before the rename (tmux-gh-pr) carry over once.
