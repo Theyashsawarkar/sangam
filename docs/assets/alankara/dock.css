@@ -1,0 +1,90 @@
+/*! Alaṅkāra v0.1.1 · dock · MIT · https://alankara.theyashsawarkar.dev
+    A pinned copy: change it in the library (https://github.com/Theyashsawarkar/alankara), release, then `alankara sync`. */
+/* Alaṅkāra dock: the floating bottom navbar. Load it before the site's own stylesheet, so the site can override any
+   rule with a selector of the same weight; theme it with the --ak-* properties on nav.dock. Without the script the
+   place you're on is still a near-white tab; with reduced motion nothing moves and everything still works. */
+@property --lc{syntax:"<color>";inherits:true;initial-value:#f4f4f2}
+
+nav.dock{
+  --ak-curve:cubic-bezier(.65,0,.35,1);   /* slow in, slow out: every move and colour */
+  --ak-t:1s;                             /* a move (a name opening, the lens) */
+  --ak-t-colour:.8s;                     /* a colour */
+  --ak-ink:#f4f4f2;                      /* the capsule, Home's glass, a hovered name */
+  --ak-ink-dim:rgba(244,244,242,.72);    /* a tab at rest */
+  --ak-on-ink:#0b0b0d;                   /* a name on the capsule */
+  --ak-lens:#f4f4f2;                     /* the gliding lens's tint */
+  --ak-hover:rgba(244,244,242,.08);      /* a hovered tab without the script */
+  --ak-surface:rgba(24,25,29,.9);
+  --ak-rim:rgba(255,255,255,.09);
+  --ak-blur:28px;
+  --ak-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 70px -20px rgba(0,0,0,.95),0 8px 24px -10px rgba(0,0,0,.8);
+  --ak-size:44px;                        /* a tab's height, Home's width and height */
+  --ak-logo:34px;
+  --ak-bottom:18px;
+  --ak-z:60;
+  position:fixed;left:50%;bottom:calc(var(--ak-bottom) + env(safe-area-inset-bottom));z-index:var(--ak-z);transform:translateX(-50%);
+  display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
+  background:var(--ak-surface);border:1px solid var(--ak-rim);
+  -webkit-backdrop-filter:blur(var(--ak-blur)) saturate(160%);backdrop-filter:blur(var(--ak-blur)) saturate(160%);
+  box-shadow:var(--ak-shadow);-webkit-user-select:none;user-select:none}
+nav.dock *,nav.dock *::before{box-sizing:border-box}
+nav.dock a{text-decoration:none;color:var(--ak-ink-dim);border-radius:999px;cursor:pointer;position:relative;z-index:1}
+
+/* Home: the logo, always a circle */
+nav.dock :is(.home,.ak-home){display:flex;flex:none;width:var(--ak-size);height:var(--ak-size);padding:0;align-items:center;justify-content:center;margin-right:2px;
+  transition:background-color var(--ak-t-colour) var(--ak-curve)}
+nav.dock :is(.home,.ak-home) img,nav.dock :is(.home,.ak-home) svg{width:var(--ak-logo);height:var(--ak-logo);border-radius:50%;object-fit:cover;display:block}
+nav.dock :is(.home,.ak-home):hover{background-color:var(--ak-hover)}
+/* Home, when it's where you are, looks exactly as it does under the lens: the same tinted glass (no white ring). It is
+   hidden while the lens itself is on Home: one glass, not two. */
+nav.dock :is(.home,.ak-home)::before{content:"";position:absolute;inset:0;border-radius:999px;z-index:-1;pointer-events:none;opacity:0;
+  background:linear-gradient(180deg,color-mix(in oklch,var(--ak-lens) 34%,transparent),color-mix(in oklch,var(--ak-lens) 12%,transparent));
+  border:1px solid color-mix(in oklch,var(--ak-lens) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in oklch,var(--ak-lens) 50%,#fff 30%);
+  transition:opacity var(--ak-t-colour) var(--ak-curve)}
+nav.dock :is(.home,.ak-home).on::before{opacity:1}
+nav.dock.gliding :is(.home,.ak-home).hot::before,nav.dock .home-ink::before{opacity:0}
+
+/* the tabs: an icon, and a name that opens to exactly its width (--lw, measured by the script) */
+nav.dock .tabs{position:relative;display:flex;gap:2px;isolation:isolate}
+nav.dock .tabs a{display:flex;align-items:center;gap:0;height:var(--ak-size);padding:0 13px;font-size:14px;font-weight:500;white-space:nowrap;
+  transition:color var(--ak-t-colour) var(--ak-curve),background-color var(--ak-t-colour) var(--ak-curve) .14s,padding var(--ak-t) var(--ak-curve) .14s,gap var(--ak-t) var(--ak-curve) .14s}
+nav.dock .tabs a:hover{color:var(--ak-ink)}
+nav.dock .tabs a .ic{flex:none;display:block}
+nav.dock .tabs a .lb{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;
+  transition:max-width var(--ak-t) var(--ak-curve) .14s,opacity var(--ak-t-colour) var(--ak-curve) .14s}
+nav.dock .tabs a.on,nav.dock .tabs a:hover,nav.dock .tabs a:focus-visible{gap:9px;padding:0 18px 0 15px}
+nav.dock .tabs a.on .lb,nav.dock .tabs a:hover .lb,nav.dock .tabs a:focus-visible .lb{max-width:var(--lw,110px);opacity:1}
+nav.dock .tabs a:hover:not(.on){background-color:var(--ak-hover)}
+nav.dock .tabs a:hover,nav.dock .tabs a:hover .lb{transition-delay:.2s}   /* hover intent: open after the pointer rests */
+nav.dock .tabs a.on,nav.dock .tabs a.on .lb{transition-delay:0s}
+/* without the script, the place you're on is a near-white tab; with it, the travelling capsule draws that */
+nav.dock .tabs a.on{background:var(--ak-ink);color:var(--ak-on-ink);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 18px -6px rgba(0,0,0,.6)}
+
+/* the gliding lens (Alankara.glide): tinted glass under the pointer */
+nav.dock .glide-lens{position:absolute;left:0;top:0;width:0;height:0;border-radius:999px;pointer-events:none;opacity:0;z-index:-1;--lc:var(--ak-lens);
+  background:linear-gradient(180deg,color-mix(in oklch,var(--lc) 34%,transparent),color-mix(in oklch,var(--lc) 12%,transparent));
+  border:1px solid color-mix(in oklch,var(--lc) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in oklch,var(--lc) 50%,#fff 30%);
+  transition:opacity var(--ak-t) var(--ak-curve),--lc 1.1s var(--ak-curve)}
+nav.dock.gliding > .glide-lens{opacity:1}
+nav.dock.gliding .tabs a:hover:not(.on),nav.dock.gliding :is(.home,.ak-home):hover{background-color:transparent}
+/* names open on the tab picked by real pointer movement (.hot), never on a tab sliding under a still pointer; plain
+   :hover is only the fallback without the script */
+nav.dock.js-hot .tabs a:hover:not(.hot):not(.on):not(:focus-visible){gap:0;padding:0 13px}
+nav.dock.js-hot .tabs a:hover:not(.hot):not(.on):not(:focus-visible) .lb{max-width:0;opacity:0}
+nav.dock .tabs a.hot{gap:9px;padding:0 18px 0 15px}
+nav.dock .tabs a.hot .lb{max-width:var(--lw,110px);opacity:1}
+nav.dock .tabs a.hot,nav.dock .tabs a.hot .lb{transition-delay:.2s}
+
+/* the travelling capsule: near-white, carrying a dark copy of the tab row and of the logo */
+nav.dock .dock-pill{position:absolute;left:0;top:0;width:0;height:var(--ak-size);border-radius:999px;background:var(--ak-ink);z-index:2;pointer-events:none;overflow:hidden;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 18px -6px rgba(0,0,0,.6)}
+nav.dock.js-pill .tabs:not(.pill-ink) a.on{color:var(--ak-ink);background:transparent;box-shadow:none}
+nav.dock .dock-pill .home-ink{position:absolute;left:0;top:0;margin:0;z-index:auto;pointer-events:none;background:transparent}
+nav.dock .tabs.pill-ink{position:absolute;left:0;top:0;width:max-content;max-width:none;overflow:visible;pointer-events:none;mask-image:none;-webkit-mask-image:none}
+nav.dock.js-pill .tabs.pill-ink a,nav.dock.js-pill .tabs.pill-ink a.on,nav.dock.js-pill .tabs.pill-ink a.hot{color:var(--ak-on-ink);background:transparent;box-shadow:none}
+
+@media (prefers-reduced-motion:reduce){
+  nav.dock,nav.dock *,nav.dock *::before{transition:none!important;animation:none!important}
+}
+/* a site's own motion switch: <html data-ak-motion="reduce"> */
+html[data-ak-motion="reduce"] nav.dock,html[data-ak-motion="reduce"] nav.dock *,html[data-ak-motion="reduce"] nav.dock *::before{transition:none!important;animation:none!important}

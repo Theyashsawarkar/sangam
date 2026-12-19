@@ -1,5 +1,5 @@
 // Vayu home page: one deferred script (it replaces nav.js, tour.js, copy.js, version.js and channel.js there).
-// The dock and its gliding lens come from the portfolio (theyashsawarkar.dev, src/app.js), the rest is this page's.
+// The dock is Alaṅkāra's (assets/alankara/dock.js, a pinned copy: `alankara sync ~/dotfiles`); the rest is this page's.
 (function () {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -12,47 +12,11 @@
   Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))]).then(enter);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ── the gliding lens: tinted glass that travels to the item you point at (critically damped spring) ── */
-  function glide(host, items) {
-    if (!host || !items.length || !matchMedia("(hover:hover) and (pointer:fine)").matches || still) return;
-    const lens = document.createElement("span"); lens.className = "glide-lens"; lens.setAttribute("aria-hidden", "true"); host.append(lens);
-    const W = 2 * Math.PI;
-    const at = (el) => { const h = host.getBoundingClientRect(), r = el.getBoundingClientRect();
-      return { x: r.left - h.left - host.clientLeft, y: r.top - h.top - host.clientTop, w: r.width, h: r.height }; };
-    let cur = null, raf = 0, last = 0, idle = 0, live = false, p = null, v = { x: 0, y: 0, w: 0, h: 0 };
-    const step = (now) => {
-      let dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
-      if (cur) { const g = at(cur);
-        while (dt > 0) { const s = Math.min(1 / 120, dt); dt -= s;
-          for (const k of ["x", "y", "w", "h"]) { v[k] += (W * W * (g[k] - p[k]) - 2 * W * v[k]) * s; p[k] += v[k] * s; } } }
-      const sx = Math.min(22, Math.abs(v.x) * 0.045), sy = Math.min(22, Math.abs(v.y) * 0.045);
-      lens.style.transform = `translate(${(p.x - sx / 2).toFixed(2)}px,${(p.y - sy / 2).toFixed(2)}px)`;
-      lens.style.width = (p.w + sx).toFixed(2) + "px"; lens.style.height = (p.h + sy).toFixed(2) + "px";
-      const rest = !cur || Object.values(v).every((x) => Math.abs(x) < 0.5);
-      raf = live || !rest ? requestAnimationFrame(step) : 0;
-    };
-    const pick = (el) => {
-      clearTimeout(idle);
-      if (!cur) { p = at(el); v = { x: 0, y: 0, w: 0, h: 0 }; }
-      cur = el; live = true; host.classList.add("gliding");
-      if (!raf) { last = 0; raf = requestAnimationFrame(step); }
-      items.forEach((i) => i.classList.toggle("hot", i === el));
-    };
-    host.addEventListener("pointermove", (e) => { const el = items.find((i) => i.contains(e.target)); if (el && (el !== cur || !host.classList.contains("gliding"))) pick(el); });
-    host.addEventListener("pointerleave", () => { host.classList.remove("gliding"); items.forEach((i) => i.classList.remove("hot")); idle = setTimeout(() => { live = false; cur = null; }, 1100); });
-  }
-
-  /* ── the dock: names open to exactly their width; the section on screen gets the near-white pill ── */
-  const dock = $("nav.dock");
-  if (dock) {
-    $$(".tabs a .lb", dock).forEach((lb) => lb.style.setProperty("--lw", Math.ceil(lb.scrollWidth) + 1 + "px"));
-    glide(dock, [$(".home", dock), ...$$(".tabs a", dock)]);
-    const tabs = $$(".tabs a[href^='#']", dock), secs = tabs.map((a) => $(a.getAttribute("href"))).filter(Boolean);
-    const spy = () => { const y = innerHeight * 0.4; let on = null;
-      for (const s of secs) if (s.getBoundingClientRect().top < y) on = s;
-      tabs.forEach((a) => { const hit = on && a.getAttribute("href") === "#" + on.id; a.classList.toggle("on", !!hit); hit ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"); }); };
-    addEventListener("scroll", spy, { passive: true }); spy();
-  }
+  /* ── the dock: Alaṅkāra's (alankara.theyashsawarkar.dev), its pinned copy in assets/alankara/ (loaded before this
+     file). On this one-page site the section on screen is current, the top of the page is Home, and a tab's click
+     glides the page there while the capsule goes straight to the tab. ── */
+  const dockNav = $("nav.dock");
+  if (dockNav && window.Alankara) Alankara.dock(dockNav, { mode: "sections", home: ".home" });
 
   /* ── the desktop recording: a 70 s tour, recorded in a private headless sway on demo data (no real mail, names or
      networks). Nothing loads until you press play or the box comes into view (preload none, then the source is set);

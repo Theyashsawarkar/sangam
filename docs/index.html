@@ -14,7 +14,9 @@
 <link rel="preload" href="assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
 document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("ready")},2500)</script>
+<link rel="stylesheet" href="assets/alankara/dock.css">
 <link rel="stylesheet" href="assets/home.css">
+<script src="assets/alankara/dock.js" defer></script>
 <script src="assets/home.js" defer></script>
 </head>
 <body id="top">
@@ -67,7 +69,7 @@ document.documentElement.classList.add("js");setTimeout(function(){document.docu
   </section>
   <section id="docs" class="block" aria-labelledby="docs-h">
     <div class="head"><h2 id="docs-h">Read more</h2></div>
-    <nav class="bento n4" aria-labelledby="docs-h"><a class="bx glass b-guide" href="guide.html"><h3>The guide</h3><p>Everything in one page: install, use, configure.</p><span class="art lines" aria-hidden="true"><span>Getting started</span><span>Using sangam</span><span>Keys</span><span>Command line</span><span>For AI agents</span><span>Using it inside tmux</span></span></a><a class="bx glass b-tr" href="guide.html#troubleshooting"><h3>Troubleshooting</h3><p>Problems by what you see, each with its fix.</p></a><a class="bx glass b-adr" href="adr/index.html"><h3>Decisions</h3><p>4 recorded: what was chosen, and why.</p></a><a class="bx glass b-log" href="changelog.html"><h3>Changelog</h3><p>What changed and why, newest first.</p><span class="art logline"><time>Unreleased</time><span>Fixed: a big PR (a 3,600-line one) could not be merged or reviewed: its whole diff went to the approval popup in one env</span></span></a></nav>
+    <nav class="bento n4" aria-labelledby="docs-h"><a class="bx glass b-guide" href="guide.html"><h3>The guide</h3><p>Everything in one page: install, use, configure.</p><span class="art lines" aria-hidden="true"><span>Getting started</span><span>Using sangam</span><span>Keys</span><span>Command line</span><span>For AI agents</span><span>Using it inside tmux</span></span></a><a class="bx glass b-tr" href="guide.html#troubleshooting"><h3>Troubleshooting</h3><p>Problems by what you see, each with its fix.</p></a><a class="bx glass b-adr" href="adr/index.html"><h3>Decisions</h3><p>4 recorded: what was chosen, and why.</p></a><a class="bx glass b-log" href="changelog.html"><h3>Changelog</h3><p>What changed and why, newest first.</p><span class="art logline"><time>v2.5.1</time><span>Fixed: a big PR (a 3,600-line one) could not be merged or reviewed: its whole diff went to the approval popup in one env</span></span></a></nav>
   </section>
   <section id="family" class="block" aria-labelledby="family-h">
     <div class="head"><h2 id="family-h">Part of Vayu</h2><p>sangam is one of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a>'s tools, a keyboard-driven Arch Linux desktop. Each is its own project; these sit beside it.</p></div>
@@ -88,7 +90,7 @@ document.documentElement.classList.add("js");setTimeout(function(){document.docu
   </div>
 </footer>
 <nav class="dock" aria-label="Sections">
-  <a class="home" href="index.html#top" aria-label="sangam, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
+  <a class="home on" aria-current="page" href="index.html#top" aria-label="sangam, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
   <div class="tabs">
     <a href="#tour"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/></svg><span class="lb">Tour</span></a>
     <a href="#features"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/></svg><span class="lb">Features</span></a>

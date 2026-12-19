@@ -2,15 +2,18 @@
 """Builds this project's website (served from docs/) from its README.md, CHANGELOG.md and docs/adr/*.md, with the
 details in site.toml. Every site of the family is the same page as Vayu's own (vayu.theyashsawarkar.dev): its
 home.css, home.js and fonts are copied in at build time (from ~/dotfiles/assets, else the live site), so they all
-look exactly alike and follow Vayu when it changes.
+look exactly alike and follow Vayu when it changes. The dock is Alaṅkāra's (alankara.theyashsawarkar.dev): the kit's
+pinned copy (assets/alankara/: the whole release with its stamp, so `alankara sync --check` can vouch for it) comes along.
 
     python3 scripts/build-site.py           # write docs/
     python3 scripts/build-site.py --check   # exit 1 if this site's own pages would change (CI)
 
 site.toml: name, sanskrit, meaning, tagline, kind, logo, shloka (two lines), shloka_meaning, shloka_source; optional
 lead and more (the pitch), [[ideas]] (title, text, icon: three of them), why_title, why_text, install_kosha,
-install_hand, install_does, install_text, signoff, demo (a page copied to try.html), and [tour] (len, label,
-[[tour.chapters]] t, name, keys) for the recording in assets/tour/ (tour.webm, tour.mp4, poster.webp).
+install_hand, install_does, install_text, signoff, demo (a page copied to try.html), [tour] (len, label,
+[[tour.chapters]] t, name, keys) for the recording in assets/tour/ (tour.webm, tour.mp4, poster.webp), and generate
+("module:function", a site's own extra pages: called with this repo's root and this builder, it returns
+{path in docs/: bytes}).
 
 The same file lives in every repository of the family (Vayu's tools): change it in one, copy it to all.
 Standard library only; fontTools, when installed, cuts the Devanagari font to the letters the site uses.
@@ -219,7 +222,8 @@ def esc(s):
 KIT_LOCAL = os.path.expanduser(os.environ.get("VAYU_SITE_KIT", "~/dotfiles/assets"))
 KIT_URL = "https://vayu.theyashsawarkar.dev/assets/"
 KIT_FILES = ["home.css", "home.js", "fonts/inter.woff2", "fonts/jetbrains-mono-latin.woff2",
-             "fonts/instrument-serif-italic.woff2", "tour/backdrop.webp"]
+             "fonts/instrument-serif-italic.woff2", "tour/backdrop.webp",
+             "alankara/dock.css", "alankara/dock.js", "alankara/dock.mjs", "alankara/alankara.json"]
 TIRO_URL = "https://github.com/google/fonts/raw/main/ofl/tirodevanagarisanskrit/TiroDevanagariSanskrit-Regular.ttf"
 CACHE = os.path.expanduser("~/.cache/vayu-site")
 
@@ -374,6 +378,8 @@ def strip_md(s):
 def shell(meta, title, description, body, depth=0, dock_tabs="", extra_head=""):
     up = "../" * depth
     name = meta["name"]
+    # Home is where you are on the home page's top, and on any page no tab claims (the dock's no-script look too)
+    home_on = "" if 'class="on"' in dock_tabs else ' on" aria-current="page'
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -390,14 +396,16 @@ def shell(meta, title, description, body, depth=0, dock_tabs="", extra_head=""):
 <link rel="preload" href="{up}assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
 document.documentElement.classList.add("js");setTimeout(function(){{document.documentElement.classList.add("ready")}},2500)</script>
+<link rel="stylesheet" href="{up}assets/alankara/dock.css">
 <link rel="stylesheet" href="{up}assets/home.css">
+<script src="{up}assets/alankara/dock.js" defer></script>
 <script src="{up}assets/home.js" defer></script>{extra_head}
 </head>
 <body id="top">
 <canvas class="breeze" aria-hidden="true"></canvas>
 {body}
 <nav class="dock" aria-label="Sections">
-  <a class="home" href="{up}index.html#top" aria-label="{esc(name)}, to the top"><img src="{up}assets/logo.svg" alt="" width="34" height="34"></a>
+  <a class="home{home_on}" href="{up}index.html#top" aria-label="{esc(name)}, to the top"><img src="{up}assets/logo.svg" alt="" width="34" height="34"></a>
   <div class="tabs">
 {dock_tabs}  </div>
 </nav>
@@ -464,6 +472,10 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
     ret = meta.get("retired")
     retired = (f'<p class="retired"><span class="dot" aria-hidden="true"></span><span>Retired from Vayu: {inline(ret["why"], link)} '
                f'It still works, and its code stays here for anyone who wants it.</span></p>') if ret else ""
+    early = meta.get("early")     # a tool still early in development (site.toml [early] why): said plainly, up front
+    if early and not ret:
+        retired = (f'<p class="retired early"><span class="dot" aria-hidden="true"></span><span>Early in development: '
+                   f'{inline(early["why"], link)}</span></p>')
     cta = (f'<a class="btn primary" href="{home(ret["by"])}">Use {esc(ret.get("by_name", ret["by"]))} instead</a><a class="btn" href="#install">Install {esc(name)} anyway</a>'
            if ret else
            f'<a class="btn primary" href="#install">Install {esc(name)}</a>'
@@ -679,7 +691,9 @@ def handbook(meta, link_map):
 
 # ===================================================================== build
 KIT_OUT = {"assets/home.css", "assets/home.js", "assets/fonts/inter.woff2", "assets/fonts/jetbrains-mono-latin.woff2",
-           "assets/fonts/instrument-serif-italic.woff2", "assets/fonts/tiro-vayu.woff2", "assets/tour/backdrop.webp"}
+           "assets/fonts/instrument-serif-italic.woff2", "assets/fonts/tiro-vayu.woff2", "assets/tour/backdrop.webp",
+           "assets/alankara/dock.css", "assets/alankara/dock.js", "assets/alankara/dock.mjs",
+           "assets/alankara/alankara.json"}
 
 
 def build():
@@ -829,6 +843,12 @@ def build():
                                            f'<div class="cards">{"".join(cards)}</div>', [], 1, "adr").encode()
     if meta.get("demo"):
         files["try.html"] = open(os.path.join(ROOT, meta["demo"]), "rb").read()
+    # a site's own pages (site.toml generate = "module:function"): called with the root and this builder
+    if meta.get("generate"):
+        import importlib
+        mod, _, fn = meta["generate"].partition(":")
+        sys.path.insert(0, ROOT)
+        files.update(getattr(importlib.import_module(mod), fn)(ROOT, sys.modules[__name__], meta))
     return files
 
 

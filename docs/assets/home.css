@@ -75,6 +75,7 @@ html.bg-halo :is(.verse,.gloss,.pitch .lead,.pitch .more,.head,.signoff .note){t
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16);color:var(--ink2);font-size:15px;line-height:1.55}
 .pitch .retired .dot{flex:none;width:8px;height:8px;margin-top:8px;border-radius:50%;background:#f7b07d}
 .pitch .retired a{color:var(--ink)}
+.pitch .retired.early .dot{background:#f3d47f}   /* yellow: not ready yet */
 .pitch .btn{height:54px;padding:0 26px;font-size:16px}
 
 /* ── the desktop recording (a stand-in until it's recorded) ── */
@@ -234,28 +235,9 @@ footer.signoff{width:min(1180px,calc(100% - 40px));margin:0 auto;padding:150px 0
 .fl.bug{--b:var(--red)}
 @media (hover:none){.fl .lb{display:none}}
 
-/* ── the dock (copied from the portfolio: icon tabs, near-white pill where you are, a gliding lens) ── */
-nav.dock{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px;width:max-content;max-width:calc(100% - 24px);
-  background:rgba(24,25,29,.9);border:1px solid var(--rim);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 70px -20px rgba(0,0,0,.95),0 8px 24px -10px rgba(0,0,0,.8);user-select:none;-webkit-user-select:none}
-nav.dock a{text-decoration:none;color:var(--ink2);border-radius:999px;cursor:pointer;position:relative;z-index:1}
-nav.dock .home{display:flex;width:44px;height:44px;align-items:center;justify-content:center;margin-right:2px}
-nav.dock .home img{width:34px;height:34px}
-.tabs{display:flex;gap:2px}
-.tabs a{display:flex;align-items:center;gap:0;height:44px;padding:0 13px;font:500 14px var(--sans);
-  transition:color .8s var(--fluid),background-color .8s var(--fluid) .14s,padding var(--fluid-t) var(--fluid) .14s,gap var(--fluid-t) var(--fluid) .14s}
-.tabs a .ic{flex:none;display:block}
-.tabs a .lb{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width var(--fluid-t) var(--fluid) .14s,opacity .8s var(--fluid) .14s}
-.tabs a.on,.tabs a.hot,.tabs a:focus-visible{gap:9px;padding:0 18px 0 15px}
-.tabs a.on .lb,.tabs a.hot .lb,.tabs a:focus-visible .lb{max-width:var(--lw,110px);opacity:1}
-.tabs a.hot,.tabs a.hot .lb{transition-delay:.2s}
-.tabs a.on,.tabs a.on .lb{transition-delay:0s}
-.tabs a.on{background:#f4f4f2;color:#0b0b0d;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 18px -6px rgba(0,0,0,.6)}
-.glide-lens{position:absolute;left:0;top:0;width:0;height:0;border-radius:999px;pointer-events:none;opacity:0;z-index:0;
-  background:linear-gradient(180deg,color-mix(in oklch,var(--lc) 34%,transparent),color-mix(in oklch,var(--lc) 12%,transparent));
-  border:1px solid color-mix(in oklch,var(--lc) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in oklch,var(--lc) 50%,#fff 30%);
-  transition:opacity var(--fluid-t) var(--fluid),--lc 1.1s var(--fluid)}
-.gliding > .glide-lens{opacity:1}
+/* ── the dock: Alaṅkāra's (assets/alankara/dock.css, loaded before this file); its look here is the library's default.
+   Only the page's own entrance (below) and the narrow-screen names are this page's. ── */
+nav.dock .tabs a{font-family:var(--sans)}
 
 /* ── the family's sites (every Vayu tool's site is this page, built by its scripts/build-site.py) ── */
 .brand .logo.tile{border-radius:18px}
@@ -365,8 +347,8 @@ nav.dock .home img{width:34px;height:34px}
   .tree{font-size:11px}
   .bento{grid-template-columns:1fr 1fr;grid-auto-rows:auto}.bento > .bx{grid-column:span 2;grid-row:auto;min-height:170px}
   .signoff .sig{font-size:52px}
-  .tabs a .lb,.tabs a.on .lb,.tabs a.hot .lb{max-width:0!important;opacity:0}
-  .tabs a,.tabs a.on,.tabs a.hot{gap:0;padding:0 12px}
+  nav.dock .tabs a .lb,nav.dock .tabs a.on .lb,nav.dock .tabs a.hot .lb,nav.dock .tabs a:hover .lb{max-width:0!important;opacity:0}
+  nav.dock .tabs a,nav.dock .tabs a.on,nav.dock .tabs a.hot,nav.dock .tabs a:hover,nav.dock .tabs a:focus-visible{gap:0;padding:0 12px}
 }
 /* the entrance (the portfolio's): nothing shows until the fonts are in, so nothing jumps when they swap; then the
    verse rises out of a blur word by word (whole words, so conjuncts and vowel signs stay joined), the rest follows */
