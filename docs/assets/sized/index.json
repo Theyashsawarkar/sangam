@@ -1,0 +1,87 @@
+{
+"assets/screenshots/diff.png@cf722012b7": {
+"w": 1600,
+"h": 690,
+"avif": [
+"assets/sized/assets-screenshots-diff-cf722012b7-400.avif 400w",
+"assets/sized/assets-screenshots-diff-cf722012b7-600.avif 600w",
+"assets/sized/assets-screenshots-diff-cf722012b7-900.avif 900w",
+"assets/sized/assets-screenshots-diff-cf722012b7-1600.avif 1600w"
+],
+"webp": [
+"assets/sized/assets-screenshots-diff-cf722012b7-400.webp 400w",
+"assets/sized/assets-screenshots-diff-cf722012b7-600.webp 600w",
+"assets/sized/assets-screenshots-diff-cf722012b7-900.webp 900w",
+"assets/sized/assets-screenshots-diff-cf722012b7-1600.webp 1600w"
+],
+"files": [
+"assets/sized/assets-screenshots-diff-cf722012b7-400.avif",
+"assets/sized/assets-screenshots-diff-cf722012b7-400.webp",
+"assets/sized/assets-screenshots-diff-cf722012b7-600.avif",
+"assets/sized/assets-screenshots-diff-cf722012b7-600.webp",
+"assets/sized/assets-screenshots-diff-cf722012b7-900.avif",
+"assets/sized/assets-screenshots-diff-cf722012b7-900.webp",
+"assets/sized/assets-screenshots-diff-cf722012b7-1600.avif",
+"assets/sized/assets-screenshots-diff-cf722012b7-1600.webp"
+],
+"lq": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4WAoAAAAQAAAAFwAACQAAQUxQSC0AAAABUBoAIPOB6A3uEKnOEvf24Ujq7hExAVzJpQLWuRiHRf0DcdHAblFDiNGVjAAAVlA4IEYAAABwAwCdASoYAAoAPt1gp00opaOiMAgBEBuJZwAAUh86kd/ZcSAA/u9jXFHkQM8HhjZ+qJtUWv0LPZcxyPLIqidEK7IywgAA"
+},
+"assets/screenshots/merge.png@857570ccc8": {
+"w": 1600,
+"h": 690,
+"avif": [
+"assets/sized/assets-screenshots-merge-857570ccc8-400.avif 400w",
+"assets/sized/assets-screenshots-merge-857570ccc8-600.avif 600w",
+"assets/sized/assets-screenshots-merge-857570ccc8-900.avif 900w",
+"assets/sized/assets-screenshots-merge-857570ccc8-1600.avif 1600w"
+],
+"webp": [
+"assets/sized/assets-screenshots-merge-857570ccc8-400.webp 400w",
+"assets/sized/assets-screenshots-merge-857570ccc8-600.webp 600w",
+"assets/sized/assets-screenshots-merge-857570ccc8-900.webp 900w",
+"assets/sized/assets-screenshots-merge-857570ccc8-1600.webp 1600w"
+],
+"files": [
+"assets/sized/assets-screenshots-merge-857570ccc8-400.avif",
+"assets/sized/assets-screenshots-merge-857570ccc8-400.webp",
+"assets/sized/assets-screenshots-merge-857570ccc8-600.avif",
+"assets/sized/assets-screenshots-merge-857570ccc8-600.webp",
+"assets/sized/assets-screenshots-merge-857570ccc8-900.avif",
+"assets/sized/assets-screenshots-merge-857570ccc8-900.webp",
+"assets/sized/assets-screenshots-merge-857570ccc8-1600.avif",
+"assets/sized/assets-screenshots-merge-857570ccc8-1600.webp"
+],
+"lq": "data:image/webp;base64,UklGRpgAAABXRUJQVlA4WAoAAAAQAAAAFwAACQAAQUxQSC0AAAABUBoAIPOB6A3uEKnOEvf24Ujq7hExAVzJpQLWuRiHRf0DcdHAblFDiNGVjAAAVlA4IEQAAABwAwCdASoYAAoAPt1ep00opSOiMAgBEBuJZwC+SC0I23mgiAAA/vCzr+ESZk9WT6qGgfpMsZkLSZqnL594CEVg5GRgAA=="
+},
+"assets/tour/poster.webp@4308ba046e": {
+"w": 1920,
+"h": 1080,
+"avif": [
+"assets/sized/assets-tour-poster-4308ba046e-400.avif 400w",
+"assets/sized/assets-tour-poster-4308ba046e-600.avif 600w",
+"assets/sized/assets-tour-poster-4308ba046e-900.avif 900w",
+"assets/sized/assets-tour-poster-4308ba046e-1600.avif 1600w",
+"assets/sized/assets-tour-poster-4308ba046e-1920.avif 1920w"
+],
+"webp": [
+"assets/sized/assets-tour-poster-4308ba046e-400.webp 400w",
+"assets/sized/assets-tour-poster-4308ba046e-600.webp 600w",
+"assets/sized/assets-tour-poster-4308ba046e-900.webp 900w",
+"assets/sized/assets-tour-poster-4308ba046e-1600.webp 1600w",
+"assets/sized/assets-tour-poster-4308ba046e-1920.webp 1920w"
+],
+"files": [
+"assets/sized/assets-tour-poster-4308ba046e-400.avif",
+"assets/sized/assets-tour-poster-4308ba046e-400.webp",
+"assets/sized/assets-tour-poster-4308ba046e-600.avif",
+"assets/sized/assets-tour-poster-4308ba046e-600.webp",
+"assets/sized/assets-tour-poster-4308ba046e-900.avif",
+"assets/sized/assets-tour-poster-4308ba046e-900.webp",
+"assets/sized/assets-tour-poster-4308ba046e-1600.avif",
+"assets/sized/assets-tour-poster-4308ba046e-1600.webp",
+"assets/sized/assets-tour-poster-4308ba046e-1920.avif",
+"assets/sized/assets-tour-poster-4308ba046e-1920.webp"
+],
+"lq": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAABQAwCdASoYAA4APt1apkyopSOiMAgBEBuJZ2DrADc6L4pfAAD+8MpHhn6TmLZmDQcg7GKk+5bfO4LLkrkBnCI2DceYThJgfCkMuVMx8AA="
+}
+}

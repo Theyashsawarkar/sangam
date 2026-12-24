@@ -12,6 +12,16 @@
   Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))]).then(enter);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* ── smooth pictures (the portfolio's): an img.sm shows only once it's decoded, gliding in over the tiny real preview
+     its .sm-lq holder paints (made by build-site.py); one already cached appears at once. home.css has a safety net. ── */
+  const frame = (fn) => { let done = false; const go = () => { if (!done) { done = true; fn(); } }; requestAnimationFrame(go); setTimeout(go, 40); };
+  $$("img.sm:not(.in)").forEach((img) => {
+    const lq = img.closest(".sm-lq"), on = (now) => { img.classList.add(...(now ? ["sm-now", "in"] : ["in"])); lq && lq.classList.add("in"); };
+    if (img.complete && img.naturalWidth) return on(true);
+    img.addEventListener("load", () => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => frame(() => on(false))), { once: true });
+    img.addEventListener("error", () => on(true), { once: true });
+  });
+
   /* ── the dock: Alaṅkāra's (alankara.theyashsawarkar.dev), its pinned copy in assets/alankara/ (loaded before this
      file). On this one-page site the section on screen is current, the top of the page is Home, and a tab's click
      glides the page there while the capsule goes straight to the tab. ── */
@@ -39,9 +49,11 @@
   const replay = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.5H8"/></svg>';
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   $$(".video").forEach((box) => { if (!TD) return;
-    box.insertAdjacentHTML("beforeend", `
-      <video muted playsinline preload="none" poster="${TD.poster}" aria-label="${TD.label}"></video>
-      <img class="cover" src="${TD.poster}" alt="" aria-hidden="true">
+    // the poster: in the page already (build-site.py, as a <picture> sized to the screen), else added here
+    const pic = $("img.cover", box);
+    box.insertAdjacentHTML("afterbegin", `
+      <video muted playsinline preload="none" poster="${pic ? "" : TD.poster}" aria-label="${TD.label}"></video>${pic ? "" : `
+      <img class="cover" src="${TD.poster}" alt="" aria-hidden="true">`}
       <button class="play" type="button" aria-label="Play the tour">${bigPlay}</button>
       <div class="now" aria-live="polite"></div>
       <div class="ctrl-zone" aria-hidden="true"></div>
@@ -51,6 +63,8 @@
         <button type="button" class="snd" aria-label="Turn the sound off">${soundOn}</button>
         <button type="button" class="fs" aria-label="Watch full screen">${grow}</button></div>`);
     const v = $("video", box), pp = $(".pp", box), track = $(".track", box), fs = $(".fs", box);
+    // the video's own poster (seen as it starts) is the copy the page already chose for the screen, not a second download
+    if (pic) { const p = () => { v.poster = pic.currentSrc || pic.src; }; pic.complete ? p() : pic.addEventListener("load", p, { once: true }); }
     let loaded = false;
     const load = () => { if (loaded) return; loaded = true;
       v.innerHTML = `<source src="${TD.webm}" type="video/webm; codecs=&quot;av01.0.08M.10, opus&quot;"><source src="${TD.mp4}" type="video/mp4">`;

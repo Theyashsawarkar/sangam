@@ -16,13 +16,20 @@ install_hand, install_does, install_text, signoff, demo (a page copied to try.ht
 {path in docs/: bytes}).
 
 The same file lives in every repository of the family (Vayu's tools): change it in one, copy it to all.
-Standard library only; fontTools, when installed, cuts the Devanagari font to the letters the site uses.
+Standard library only; fontTools, when installed, cuts the Devanagari font to the letters the site uses, and ffmpeg,
+when installed, makes the pictures' AVIF/WebP sizes and tiny previews (docs/assets/sized/, reused from there when it
+is missing, as in CI).
 """
+import base64
+import hashlib
 import html
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -460,12 +467,17 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
     link = lambda u: u
     # the first screen: the verse, then the pitch beside the recording (or, until it has one, the screenshot)
     tour = assets.get("tour")
+    hero_sizes = "(max-width:900px) 88vw, (max-width:1100px) and (max-aspect-ratio:4/5) 88vw, 48vw"
     if tour:
-        figure = (f'<figure class="video" id="tour" aria-label="A tour of {esc(name)}"></figure>\n'
+        # the poster is in the page (the first screen's picture: loaded first, on its tiny preview); home.js adds the player
+        cover, lq = picture(tour["poster"], assets["files"], "", "cover", hero_sizes, eager=True)
+        cover = cover.replace('alt=""', 'alt="" aria-hidden="true"')
+        on_lq = f' style="--lq:url({lq})"' if lq else ""
+        figure = (f'<figure class="video{" sm-lq" if lq else ""}" id="tour" aria-label="A tour of {esc(name)}"{on_lq}>{cover}</figure>\n'
                   f'    <script type="application/json" id="tour-data">{json.dumps(tour, ensure_ascii=False)}</script>')
     elif assets.get("shot"):
-        figure = (f'<figure class="video still{" cut" if assets.get("cut") else ""}" id="tour"><img src="{assets["shot"]}" alt="{esc(name)}: {esc(meta["tagline"])}" '
-                  f'loading="eager"></figure>')
+        still, _ = picture(assets["shot"], assets["files"], f'{esc(name)}: {esc(meta["tagline"])}', sizes=hero_sizes, eager=True)
+        figure = f'<figure class="video still{" cut" if assets.get("cut") else ""}" id="tour">{still}</figure>'
     else:
         figure = ""
     # a retired tool (site.toml [retired] by, why): its page stays for anyone who still wants it, and says what replaced it
@@ -689,6 +701,95 @@ def handbook(meta, link_map):
     return pages
 
 
+# ===================================================================== smooth pictures
+# Every raster of this repo's own that a page shows ships as AVIF and WebP at a few widths (a <picture> with sizes),
+# with its width and height (no layout shift) and a tiny real preview of itself to sit on while it loads (a 24 px
+# WebP; the kit's home.js shows the picture once decoded and glides it in). Made with ffmpeg, keyed by the picture's
+# content, and kept in docs/assets/sized/ (index.json lists them): a build without ffmpeg reuses what is there.
+SIZED = "assets/sized"
+WIDTHS = (400, 600, 900, 1600)
+RASTER = re.compile(r"\.(png|jpe?g|webp)$", re.I)
+_sized, _made = {}, {}
+
+
+def _ff(args, data=None):
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", *args], input=data, capture_output=True, check=True, timeout=300).stdout
+
+
+def sized(rel, files):
+    """{w, h, lq, avif, webp} for this repo's picture at rel (srcsets relative to the site's root), or None."""
+    path = os.path.join(ROOT, rel)
+    if not os.path.isfile(path) or not RASTER.search(rel):
+        return None
+    data = open(path, "rb").read()
+    key = f"{rel}@{hashlib.sha1(data).hexdigest()[:10]}"
+    if key not in _sized:
+        try:
+            old = json.load(open(os.path.join(OUT, SIZED, "index.json"))).get(key)
+        except (OSError, ValueError):
+            old = None
+        if old and all(os.path.exists(os.path.join(OUT, f)) for f in old["files"]):
+            _sized[key] = old
+        elif shutil.which("ffmpeg") and shutil.which("ffprobe"):
+            try:
+                w, h = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                                "stream=width,height", "-of", "csv=p=0", path], capture_output=True,
+                                               text=True, check=True).stdout.split(",")[:2])
+                stem = f"{SIZED}/{re.sub(r'[^a-z0-9]+', '-', rel[:rel.rfind('.')].lower()).strip('-')}-{key[-10:]}"
+                entry = {"w": w, "h": h, "avif": [], "webp": [], "files": []}
+                with tempfile.TemporaryDirectory() as tmp:
+                    for x in [x for x in WIDTHS if x < w] + [w]:
+                        for ext, codec in (("avif", ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "30", "-cpu-used", "4"]),
+                                           ("webp", ["-c:v", "libwebp", "-quality", "82"])):
+                            out = os.path.join(tmp, f"{x}.{ext}")
+                            _ff(["-i", path, "-vf", f"scale={x}:-2", "-frames:v", "1", *codec, out])
+                            rel_out = f"{stem}-{x}.{ext}"
+                            _made[rel_out] = open(out, "rb").read()
+                            entry[ext].append(f"{rel_out} {x}w")
+                            entry["files"].append(rel_out)
+                entry["lq"] = "data:image/webp;base64," + base64.b64encode(
+                    _ff(["-i", path, "-vf", "scale=24:-2", "-frames:v", "1", "-c:v", "libwebp", "-quality", "45", "-f", "webp", "pipe:1"])).decode()
+                _sized[key] = entry
+            except (OSError, ValueError, subprocess.SubprocessError):
+                return None
+        else:
+            return None
+    entry = _sized[key]
+    for f in entry["files"]:
+        files[f] = _made[f] if f in _made else open(os.path.join(OUT, f), "rb").read()
+    files[f"{SIZED}/index.json"] = (json.dumps({k: _sized[k] for k in sorted(_sized)}, indent=0) + "\n").encode()
+    return entry
+
+
+def picture(rel, files, alt, cls="", sizes="100vw", eager=False, up=""):
+    """A <picture> of this repo's raster at rel: AVIF/WebP sizes, width/height, class "sm" (decoded, then shown).
+    Returns (html, lq): lq is the tiny preview for the element it sits on ("" without one)."""
+    s = sized(rel, files)
+    load = ' loading="eager" fetchpriority="high"' if eager else ' loading="lazy"'
+    if not s:
+        return f'<img class="{cls}" src="{up}{rel}" alt="{alt}"{load} decoding="async">'.replace(' class=""', ""), ""
+    src = lambda k: ", ".join(up + c for c in s[k])
+    return (f'<picture><source type="image/avif" srcset="{src("avif")}" sizes="{sizes}">'
+            f'<source type="image/webp" srcset="{src("webp")}" sizes="{sizes}">'
+            f'<img class="sm{" " + cls if cls else ""}" src="{up}{rel}" alt="{alt}" width="{s["w"]}" height="{s["h"]}"{load} decoding="async"></picture>'), s["lq"]
+
+
+def smooth_pictures(page, files, up=""):
+    """A page's own <img>s of this repo's rasters (the README's screenshots) become smooth pictures on their preview."""
+    def one(m):
+        tag, rel = m.group(0), m.group(2)
+        if ' class="' in tag or not os.path.isfile(os.path.join(ROOT, rel)):
+            return tag
+        alt = re.search(r'\balt="([^"]*)"', tag)
+        pct = re.search(r'\bwidth="(\d+%)"', tag)
+        pic, lq = picture(rel, files, alt.group(1) if alt else "", sizes="(max-width:900px) 92vw, 760px", up=m.group(1))
+        if not lq:
+            return tag
+        style = f"--lq:url({lq})" + (f";width:{pct.group(1)}" if pct else "")
+        return f'<span class="sm-lq" style="{style}">{pic}</span>'
+    return re.sub(r'<img\b[^>]*?\bsrc="((?:\.\./)*)(assets/[^"]+\.(?:png|jpe?g|webp))"[^>]*>', one, page)
+
+
 # ===================================================================== build
 KIT_OUT = {"assets/home.css", "assets/home.js", "assets/fonts/inter.woff2", "assets/fonts/jetbrains-mono-latin.woff2",
            "assets/fonts/instrument-serif-italic.woff2", "assets/fonts/tiro-vayu.woff2", "assets/tour/backdrop.webp",
@@ -737,7 +838,8 @@ def build():
         files["assets/fonts/tiro-vayu.woff2"] = tiro(deva)
 
     # the recording (assets/tour/: tour.webm, tour.mp4, poster.webp; chapters in site.toml [tour]), else a screenshot
-    assets = {}
+    _sized.clear()
+    assets = {"files": files}
     t = meta.get("tour")
     tdir = os.path.join(ROOT, "assets", "tour")
     if t and all(os.path.exists(os.path.join(tdir, f)) for f in ("tour.webm", "tour.mp4", "poster.webp")):
@@ -849,6 +951,8 @@ def build():
         mod, _, fn = meta["generate"].partition(":")
         sys.path.insert(0, ROOT)
         files.update(getattr(importlib.import_module(mod), fn)(ROOT, sys.modules[__name__], meta))
+    for rel in [r for r in files if r.endswith(".html") and r != "try.html"]:
+        files[rel] = smooth_pictures(files[rel].decode(), files).encode()
     return files
 
 
